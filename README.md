@@ -36,6 +36,7 @@ Other checks:
 ```bash
 pnpm typecheck
 pnpm lint
+pnpm test
 pnpm format
 ```
 

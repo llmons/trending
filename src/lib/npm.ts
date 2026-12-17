@@ -12,6 +12,12 @@
  * mixed bulk requests outright — so every package is fetched individually,
  * which also keeps all five counts on an identical code path.
  *
+ * The first request uses `last-month` to discover the window the registry
+ * currently reports; the remaining four ask for that exact `{from}:{to}`
+ * range. Each package is cached independently at the edge and the window
+ * rolls over at UTC midnight, so five `last-month` requests could otherwise
+ * straddle the rollover and mix two windows.
+ *
  * If a fetch ultimately fails the build fails too and the previously deployed
  * site stays online: same all-or-nothing principle as `data.ts` and
  * `pkgsite.ts`, no stale-data fallback.
@@ -32,7 +38,7 @@ import type {
   RankedJsFramework,
 } from "@/lib/js-ranking"
 
-const API_BASE = "https://api.npmjs.org/downloads/point/last-month/"
+const API_BASE = "https://api.npmjs.org/downloads/point/"
 
 /**
  * Spacing between requests, mirroring the pacing pattern in `pkgsite.ts` and
@@ -70,15 +76,18 @@ interface Point {
   window: JsRankingsWindow
 }
 
+const DATE_PART = /^\d{4}-\d{2}-\d{2}$/
+
 /**
- * Trailing-window downloads for one npm package.
+ * Downloads for one npm package over one period — either `last-month` (used
+ * once to discover the window) or an explicit `{from}:{to}` date range.
  *
  * Network/parse failures are retried with a bounded backoff (5s → 15s); any
  * non-200 response is fatal for the build — the old site stays deployed until
  * the next successful run.
  */
-async function fetchPoint(npmPackage: string): Promise<Point> {
-  const url = `${API_BASE}${encodeURIComponent(npmPackage)}`
+async function fetchPoint(npmPackage: string, period: string): Promise<Point> {
+  const url = `${API_BASE}${period}/${encodeURIComponent(npmPackage)}`
 
   // Exponential backoff for transient failures: 5s → 15s.
   const backoffMs = [5_000, 15_000]
@@ -129,7 +138,12 @@ async function fetchPoint(npmPackage: string): Promise<Point> {
         `Unexpected npm response: missing downloads.total (${npmPackage})`
       )
     }
-    if (typeof start !== "string" || typeof end !== "string") {
+    if (
+      typeof start !== "string" ||
+      typeof end !== "string" ||
+      !DATE_PART.test(start) ||
+      !DATE_PART.test(end)
+    ) {
       throw new Error(`Unexpected npm response: missing window (${npmPackage})`)
     }
     return { downloads, window: { from: start, to: end } }
@@ -145,26 +159,28 @@ async function fetchJsFrameworkRankings(): Promise<JsFrameworkRankings> {
   )
 
   const points = new Map<string, Point>()
+  // Pin the window from the first response so every remaining request asks
+  // for the exact same dates — a day rollover between requests can no longer
+  // mix two windows.
+  let window: JsRankingsWindow | undefined
   for (const [index, framework] of JS_FRAMEWORK_CATALOG.entries()) {
     const progress = `[${index + 1}/${JS_FRAMEWORK_CATALOG.length}]`
     console.log(`${progress} ${framework.name} — ${framework.npmPackage}`)
-    points.set(framework.id, await fetchPoint(framework.npmPackage))
+    const period = window ? `${window.from}:${window.to}` : "last-month"
+    const point = await fetchPoint(framework.npmPackage, period)
+    if (!window) {
+      window = point.window
+    } else if (
+      point.window.from !== window.from ||
+      point.window.to !== window.to
+    ) {
+      throw new Error(
+        `npm returned window ${point.window.from}..${point.window.to} for ${framework.npmPackage}, expected ${window.from}..${window.to}`
+      )
+    }
+    points.set(framework.id, point)
   }
-
-  // The API cuts its trailing window at "yesterday", so a build that straddles
-  // midnight UTC could mix two windows. Comparing them costs nothing and
-  // turns that race into a loud failure instead of a silently blended count.
-  const windows = [...points.values()].map((point) => point.window)
-  const window = windows[0]
   if (!window) throw new Error("npm returned no download points")
-  const mismatched = windows.find(
-    (candidate) => candidate.from !== window.from || candidate.to !== window.to
-  )
-  if (mismatched) {
-    throw new Error(
-      `npm windows disagree across requests: ${window.from}..${window.to} vs ${mismatched.from}..${mismatched.to} — rebuild to align them`
-    )
-  }
 
   const total = [...points.values()].reduce(
     (sum, point) => sum + point.downloads,
@@ -218,5 +234,5 @@ export function npmPackageUrl(npmPackage: string): string {
 
 /** Deep link to the public npm downloads API for one package. */
 export function npmDownloadsApiUrl(npmPackage: string): string {
-  return `${API_BASE}${encodeURIComponent(npmPackage)}`
+  return `${API_BASE}last-month/${encodeURIComponent(npmPackage)}`
 }

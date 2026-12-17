@@ -353,15 +353,23 @@ const base = import.meta.env.BASE_URL
           The <code class="font-mono text-[0.9em]">/js/</code> ranking covers a
           hand-curated catalog of 5 full-stack JS/TS meta-frameworks — Next.js,
           Astro, SvelteKit, Nuxt, and SolidStart — measured from the npm
-          registry's public downloads API. One keyless request per framework —{" "}
+          registry's public downloads API. One keyless request per framework.
+          The first —{" "}
           <code class="break-all font-mono text-[0.75rem]">
             {"GET https://api.npmjs.org/downloads/point/last-month/{package}"}
           </code>{" "}
-          — returns the total number of installs of that package over the
-          trailing 30 days. The window is cut by the registry at the last
-          complete UTC day rather than snapped to a calendar month, and the page
-          always prints the exact dates the API reported. A full refresh is 5
-          requests paced at one per second, fetched inside{" "}
+          — discovers the window the registry currently reports; the remaining
+          four ask for that exact date range —{" "}
+          <code class="break-all font-mono text-[0.75rem]">
+            {
+              "GET https://api.npmjs.org/downloads/point/{from}:{to}/{package}"
+            }
+          </code>{" "}
+          — so the day rollover at the last complete UTC day cannot mix two
+          windows between requests. The window is cut by the registry at that
+          day rather than snapped to a calendar month, and the page always
+          prints the exact dates the API reported. A full refresh is 5 requests
+          paced at one per second, fetched inside{" "}
           <code class="font-mono text-[0.9em]">astro build</code> by{" "}
           <code class="font-mono text-[0.9em]">src/lib/npm.ts</code> under the
           same all-or-nothing rule as the other pipelines: a count that

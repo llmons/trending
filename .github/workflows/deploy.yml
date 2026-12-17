@@ -33,6 +33,7 @@ jobs:
 
       - run: pnpm run typecheck
       - run: pnpm run lint
+      - run: pnpm test
 
       # `astro build` fetches the ranking from the public GitHub search API
       # itself and bakes it into static pages. The auto-injected GITHUB_TOKEN
