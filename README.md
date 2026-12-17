@@ -47,7 +47,7 @@ CI requires two repository secrets: `CLOUDFLARE_API_TOKEN` (Account: Workers Scr
 
 If the fetch fails, the build fails too — the previously deployed Worker version simply stays online until the next successful build.
 
-The old GitHub Pages address is served by a one-off redirect: `redirect/` holds the forwarding pages and `.github/workflows/redirect.yml` publishes them once via manual dispatch.
+The old GitHub Pages address (`llmons.github.io/trending/`) forwards to the new domain; it is no longer rebuilt.
 
 ## Structure
 

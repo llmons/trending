@@ -69,7 +69,7 @@ The site reads as a printed data index: hairlines instead of boxes, mono numeral
 - CI uses repository secrets `CLOUDFLARE_API_TOKEN` (Account: Workers Scripts: Edit; Zone `llmons.icu`: Workers Routes: Edit + DNS: Edit) and `CLOUDFLARE_ACCOUNT_ID`. A failed deploy leaves the previous Worker version serving traffic.
 - The workflow never sets `TRENDING_MOCK`: mock mode is local-only and throws in CI.
 - The site defaults to `https://trending.llmons.icu` at base `/` in `astro.config.mjs`; `ASTRO_BASE` / `ASTRO_SITE` remain as optional overrides.
-- The old GitHub Pages site is a one-off redirect to the Worker: `redirect/` plus `.github/workflows/redirect.yml`, deployed manually once after the custom domain is verified.
+- The old GitHub Pages address (`llmons.github.io/trending/`) serves a static redirect to the Worker; it is no longer deployed by this repository's CI.
 
 ## Local Development
 
