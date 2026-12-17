@@ -41,9 +41,13 @@ pnpm format
 
 ## Deployment
 
-`.github/workflows/deploy.yml` rebuilds and deploys to GitHub Pages every day at 00:37 UTC, on pushes to `main`, and via manual dispatch. The build step passes the auto-injected `GITHUB_TOKEN` so the fetch runs at the authenticated 30 requests/minute limit. The base path and site URL are configured through the `ASTRO_BASE` / `ASTRO_SITE` environment variables.
+`.github/workflows/deploy.yml` rebuilds and deploys to Cloudflare Workers (Static Assets) every day at 00:37 UTC, on pushes to `main`, and via manual dispatch. The build step passes the auto-injected `GITHUB_TOKEN` so the fetch runs at the authenticated 30 requests/minute limit; the final step runs `wrangler deploy`, which uploads `dist/` as a static-assets Worker configured by `wrangler.jsonc` (name, 404 handling, and the `trending.llmons.icu` custom-domain route).
 
-If the fetch fails, the build fails too — the previously deployed site simply stays online until the next successful build.
+CI requires two repository secrets: `CLOUDFLARE_API_TOKEN` (Account: Workers Scripts: Edit; Zone `llmons.icu`: Workers Routes: Edit + DNS: Edit) and `CLOUDFLARE_ACCOUNT_ID`. The site defaults to `https://trending.llmons.icu` at base `/` in `astro.config.mjs`; `ASTRO_BASE` / `ASTRO_SITE` remain available as overrides.
+
+If the fetch fails, the build fails too — the previously deployed Worker version simply stays online until the next successful build.
+
+The old GitHub Pages address is served by a one-off redirect: `redirect/` holds the forwarding pages and `.github/workflows/redirect.yml` publishes them once via manual dispatch.
 
 ## Structure
 

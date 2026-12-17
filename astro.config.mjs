@@ -18,7 +18,7 @@ if (
 
 // https://astro.build/config
 export default defineConfig({
-  site: process.env.ASTRO_SITE ?? "https://llmons.github.io",
+  site: process.env.ASTRO_SITE ?? "https://trending.llmons.icu",
   base: process.env.ASTRO_BASE ?? "/",
   vite: {
     plugins: [tailwindcss()],

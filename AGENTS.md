@@ -13,7 +13,7 @@ Two separate indexes live on their own pages: `/go/` ranks 9 Go frameworks — f
 - A data-driven, fully static site that surfaces language popularity trends from public GitHub repository data.
 - Rankings focus on **common/mainstream programming languages only** — a hand-curated catalog of **38** in `src/lib/languages.ts` — not the full set of languages on GitHub. Niche, esoteric, or non-general-purpose languages are intentionally excluded.
 - **The catalog count is even on purpose.** The desktop threshold table splits into two balanced columns (19 + 19); adding or removing one language breaks that symmetry, so catalog changes come in pairs or accept an unbalanced split.
-- The site is rebuilt and redeployed automatically on a daily schedule (GitHub Actions → GitHub Pages), always reflecting the most recent rolling one-year window at run time.
+- The site is rebuilt and redeployed automatically on a daily schedule (GitHub Actions → Cloudflare Workers), always reflecting the most recent rolling one-year window at run time.
 
 ## Tech Stack
 
@@ -22,6 +22,7 @@ Two separate indexes live on their own pages: `/go/` ranks 9 Go frameworks — f
 - **UI system**: hand-built. **No component library, no React, no CSS-in-JS, no icon package** — buttons, tables, labels and bars are recipes in `global.css`; icons are inline SVG through `src/components/icon.astro`.
 - **Theme**: dark-first with a light counterpart, both defined as CSS custom properties on `:root` / `.dark`, switched by a Svelte island that honours `prefers-color-scheme` and `localStorage`.
 - **Runtime**: Node (>=22.23.4) · **Package manager**: pnpm · **Formatter**: Prettier · **Linter**: ESLint.
+- **Hosting**: Cloudflare Workers Static Assets deployed with `wrangler deploy` (`wrangler.jsonc`) to the custom domain `trending.llmons.icu`; the CI token lives in GitHub Secrets.
 - **Brand**: canonical mark in `public/logo.svg`, mirrored in `public/favicon.svg`, both in the accent blue `#1c68cc` — the same value as `--accent`.
 
 All code, tooling, and project configuration must stay consistent with this defined tech stack; new dependencies or alternative tools should not be introduced without updating this section.
@@ -63,10 +64,12 @@ The site reads as a printed data index: hairlines instead of boxes, mono numeral
 
 ## Automation (CI/CD)
 
-- `.github/workflows/deploy.yml` rebuilds and redeploys to GitHub Pages on a daily cron (`37 0 * * *` UTC), on pushes to `main`, and via manual dispatch.
-- Pipeline: install → typecheck → lint → build (fetches + renders) → deploy-pages.
+- `.github/workflows/deploy.yml` rebuilds and redeploys to Cloudflare Workers on a daily cron (`37 0 * * *` UTC), on pushes to `main`, and via manual dispatch.
+- Pipeline: install → typecheck → lint → build (fetches + renders) → `wrangler deploy` (uploads `dist/` as a static-assets Worker per `wrangler.jsonc`).
+- CI uses repository secrets `CLOUDFLARE_API_TOKEN` (Account: Workers Scripts: Edit; Zone `llmons.icu`: Workers Routes: Edit + DNS: Edit) and `CLOUDFLARE_ACCOUNT_ID`. A failed deploy leaves the previous Worker version serving traffic.
 - The workflow never sets `TRENDING_MOCK`: mock mode is local-only and throws in CI.
-- Deploy base path and site URL are configurable via `ASTRO_BASE` / `ASTRO_SITE` environment variables (defaults in `astro.config.mjs`).
+- The site defaults to `https://trending.llmons.icu` at base `/` in `astro.config.mjs`; `ASTRO_BASE` / `ASTRO_SITE` remain as optional overrides.
+- The old GitHub Pages site is a one-off redirect to the Worker: `redirect/` plus `.github/workflows/redirect.yml`, deployed manually once after the custom domain is verified.
 
 ## Local Development
 
